@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   package:
     name: React package
@@ -263,7 +263,12 @@ jobs:
           # No registry-url or NODE_AUTH_TOKEN: npm uses its trusted publisher.
       - name: Require a release from main
         run: |
+          set -euo pipefail
           git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' names a commit that is not reachable from main. Only reviewed, merged commits may be released."
+            exit 1
+          fi
         # Extracted from an inline `git merge-base --is-ancestor HEAD FETCH_HEAD` so
         # it can be unit-tested; see scripts/assert-release-is-ancestor.test.mjs,
         # which runs in the normal suite.

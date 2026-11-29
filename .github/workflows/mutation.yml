@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: scoped-mutation-${{ github.ref }}
-  cancel-in-progress: false
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   mutation:
     name: Pure value and state mutation
