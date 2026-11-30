@@ -174,7 +174,9 @@ describe('shared control state rendering', () => {
       } else if (entry.editor.kind === 'all') {
         const editors = screen.getAllByRole(entry.editor.role)
         expect(editors.length).toBeGreaterThan(0)
-        editors.forEach((editor) => expect(editor).toBeDisabled())
+        editors.forEach((editor) => {
+          expect(editor).toBeDisabled()
+        })
       } else if (entry.editor.kind === 'time') {
         // input[type="time"] has no ARIA textbox role - query it directly.
         const input = document.querySelector<HTMLInputElement>('input[type="time"]')!
