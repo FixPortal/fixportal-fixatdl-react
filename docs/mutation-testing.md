@@ -80,7 +80,7 @@ making either claim. A manual hosted run is not scheduled evidence.
 ## Stryker 10 / Vitest 5 compatibility guard
 
 `npm run test:mutation` explicitly checks the project-local installed versions
-(Stryker 10.1.1, Vitest 5.1.1, TypeScript 6.0.3) and runs a real nested-test
+(Stryker 10.1.1, Vitest 5.1.2, TypeScript 6.0.3) and runs a real nested-test
 mutation canary before the unchanged four-module run. Required Node 22 and Node 24
 CI also run this canary. No install hook is used and nothing in `node_modules` is
 patched.
