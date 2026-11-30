@@ -117,16 +117,16 @@ describe('MultiSelectControl', () => {
         state={{ ...ENABLED, errors: ['Required.'] }}
       />,
     )
-    screen
-      .getAllByRole('checkbox')
-      .forEach((checkbox) => expect(checkbox).toHaveAttribute('aria-invalid', 'true'))
+    screen.getAllByRole('checkbox').forEach((checkbox) => {
+      expect(checkbox).toHaveAttribute('aria-invalid', 'true')
+    })
 
     rerender(
       <MultiSelectControl control={BASE_CONTROL} value={[]} onChange={vi.fn()} state={ENABLED} />,
     )
-    screen
-      .getAllByRole('checkbox')
-      .forEach((checkbox) => expect(checkbox).toHaveAttribute('aria-invalid', 'false'))
+    screen.getAllByRole('checkbox').forEach((checkbox) => {
+      expect(checkbox).toHaveAttribute('aria-invalid', 'false')
+    })
   })
 
   it('applies error border class to the group wrapper when state.errors is non-empty', () => {
