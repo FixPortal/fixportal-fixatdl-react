@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import type { AtdlStrategyDto } from '../src/types.js'
 import type { FixTag } from '../src/output/fixPreviewEmitter.js'
 import { parameterFromWire } from '../src/atdlValue.js'
+import { formatDecimal } from '../src/decimalValue.js'
 
 // Ordinary package CI typechecks before dist exists. Runtime still resolves the built public export.
 const packageName = '@fix-portal/fixatdl-react'
@@ -13,6 +14,7 @@ const { emitStrategyParametersGrp } = (await import(
 
 interface EmissionInput {
   id: string
+  fixture?: string
   wireValues: Record<string, string>
 }
 const inputs = JSON.parse(
@@ -27,7 +29,7 @@ interface EmissionSample extends EmissionInput {
 }
 const emissions = JSON.parse(readFileSync(output, 'utf8')) as EmissionSample[]
 
-it('requires all eight independent literal wire cases in fresh producer output', () => {
+it('requires all independent literal wire cases in fresh producer output', () => {
   expect(inputs.map((input) => input.id)).toEqual([
     'empty',
     'text',
@@ -37,9 +39,19 @@ it('requires all eight independent literal wire cases in fresh producer output',
     'boolean-false',
     'enum',
     'declaration-order',
+    'percentage-fraction',
+    'percentage-whole',
+    'temporal',
+    'multi-value',
+    'types-declaration-order',
   ])
   expect(emissions.map((sample) => sample.id)).toEqual(inputs.map((input) => input.id))
-  expect(emissions.map(({ id, wireValues }) => ({ id, wireValues }))).toEqual(inputs)
+  const identity = ({ id, fixture = 'expressions', wireValues }: EmissionInput) => ({
+    id,
+    fixture,
+    wireValues,
+  })
+  expect(emissions.map(identity)).toEqual(inputs.map(identity))
 })
 
 it.each(inputs)('matches actual .NET ordered FIX tuples for $id', (input) => {
@@ -52,7 +64,11 @@ it.each(inputs)('matches actual .NET ordered FIX tuples for $id', (input) => {
   for (const [name, wire] of Object.entries(input.wireValues)) {
     const parameter = strategy.parameters.find((entry) => entry.name === name)
     expect(parameter, `Missing mapped parameter ${name}`).toBeDefined()
-    values[name] = parameterFromWire(parameter!, wire)
+    const decoded = parameterFromWire(parameter!, wire)
+    // parameterFromWire yields the control-facing whole percent; the emitter takes the parameter's
+    // logical fraction, which is what a percent control maps back to (atdlValue.ts, shift 2).
+    values[name] =
+      parameter!.type === 'Percentage_t' ? (formatDecimal(decoded, null, 2) ?? decoded) : decoded
   }
   // No expected tag table: compare the independently executed real emitters in returned order.
   expect(emitStrategyParametersGrp(strategy, values)).toEqual(sample!.tags)
