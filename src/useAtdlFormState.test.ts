@@ -1228,7 +1228,9 @@ it('requires named FIX context and settles value rules when it changes', () => {
       useAtdlFormState(strategy, { externalValues }),
     { initialProps: { externalValues: {} } },
   )
-  expect(result.current.hasErrors).toBe(true)
+  expect(result.current.strategyErrors).toEqual([
+    'The host must supply FIX_OrdType for rule evaluation.',
+  ])
   rerender({ externalValues: { FIX_OrdType: '1' } })
   expect(result.current.hasErrors).toBe(false)
   expect(result.current.values['ctrl1']).toBe('market')
@@ -1714,4 +1716,234 @@ it('reports a value rule whose valid value a linked clock cannot hold', () => {
     result.current.setValue('trigger', 'on')
   })
   expect(result.current.strategyErrors.join(' ')).toContain('host clock')
+})
+
+// ---------------------------------------------------------------------------
+// Test-audit 2026-11-28: parameter validation, strategy-edit wire mapping and seeding fallbacks
+// ---------------------------------------------------------------------------
+
+function errorsFor(
+  type: string,
+  overrides: Partial<AtdlParameterDto>,
+  value: string,
+  controlType = 'TextField_t',
+): string[] {
+  const strategy = makeStrategy([
+    makeControl({ type: controlType, parameter: makeParam({ type, ...overrides }) }),
+  ])
+  const { result } = renderHook(() => useAtdlFormState(strategy))
+  act(() => {
+    result.current.setValue('ctrl1', value)
+  })
+  return result.current.controlState['ctrl1'].errors
+}
+
+// H1: bounds use well-formed values and bounds; a malformed one never fires the bound error.
+it.each([
+  ['Tenor_t', 'M1', 'Y1', 'abc', ['Must be a valid Tenor_t value.']],
+  ['Tenor_t', 'M1', 'Y1', 'W2', ['Must be ≥ M1.']],
+  ['Tenor_t', 'M1', 'Y1', 'Y2', ['Must be ≤ Y1.']],
+  ['Tenor_t', 'M1', 'Y1', 'M5', []],
+  ['MonthYear_t', '202606', '202612', 'abc', ['Must be a valid MonthYear_t value.']],
+  ['MonthYear_t', '202606', '202612', '202605', ['Must be ≥ 202606.']],
+  ['MonthYear_t', '202606', '202612', '202701', ['Must be ≤ 202612.']],
+  ['MonthYear_t', '202606', '202612', '202609', []],
+  [
+    'TZTimestamp_t',
+    '20260601-10:00:00Z',
+    '20260601-12:00:00Z',
+    '20260601-09:00:00Z',
+    ['Must be ≥ 20260601-10:00:00Z.'],
+  ],
+  [
+    'TZTimestamp_t',
+    '20260601-10:00:00Z',
+    '20260601-12:00:00Z',
+    '20260601-13:00:00Z',
+    ['Must be ≤ 20260601-12:00:00Z.'],
+  ],
+  ['TZTimestamp_t', '20260601-10:00:00Z', '20260601-12:00:00Z', '20260601-11:00:00Z', []],
+  ['TZTimestamp_t', '20260601-10:00:00Z', '20260601-12:00:00Z', '20260601-12:00:00+02', []],
+  ['TZTimeOnly_t', '09:00:00Z', '11:00:00Z', '08:00:00Z', ['Must be ≥ 09:00:00Z.']],
+  ['TZTimeOnly_t', '09:00:00Z', '11:00:00Z', '12:00:00Z', ['Must be ≤ 11:00:00Z.']],
+])('validates %s bounds [%s, %s] for %s', (type, min, max, value, expected) => {
+  expect(errorsFor(type, { min, max }, value)).toEqual(expected)
+})
+
+// H2: UTC temporal bounds, including the parameter-level local market timezone bound.
+it.each([
+  ['LocalMktDate_t', { min: '20260601' }, '20260531', ['Must be ≥ 20260601.']],
+  ['LocalMktDate_t', { min: '20260601' }, '20260601', []],
+  ['UTCDateOnly_t', { max: '20260601' }, '20260602', ['Must be ≤ 20260601.']],
+  ['UTCDateOnly_t', { max: '20260601' }, '20260601', []],
+  ['UTCTimeOnly_t', { min: '09:00:00' }, '08:00:00', ['Must be ≥ 09:00:00.']],
+  ['UTCTimeOnly_t', { max: '17:00:00' }, '18:00:00', ['Must be ≤ 17:00:00.']],
+  [
+    'UTCTimestamp_t',
+    { min: '20260601-10:00:00' },
+    '20260601-09:00:00',
+    ['Must be ≥ 20260601-10:00:00.'],
+  ],
+  [
+    'UTCTimestamp_t',
+    { max: '20260601-10:00:00' },
+    '20260601-11:00:00',
+    ['Must be ≤ 20260601-10:00:00.'],
+  ],
+  // 22:45 UTC is 00:45 in Berlin (UTC+2 in June): a time-of-day bound is read in local time.
+  [
+    'UTCTimestamp_t',
+    { localMktTz: 'Europe/Berlin', min: '01:00:00' },
+    '20260601-22:45:00',
+    ['Must be ≥ 01:00:00.'],
+  ],
+  [
+    'UTCTimestamp_t',
+    { localMktTz: 'Europe/Berlin', max: '00:30:00' },
+    '20260601-22:45:00',
+    ['Must be ≤ 00:30:00.'],
+  ],
+  ['UTCTimestamp_t', { localMktTz: 'Europe/Berlin', min: '00:30:00' }, '20260601-22:45:00', []],
+])('validates %s bounds %j for %s', (type, overrides, value, expected) => {
+  expect(errorsFor(type, overrides, value)).toEqual(expected)
+})
+
+it('reports an invalid parameter market timezone on a UTC timestamp bound', () => {
+  const errors = errorsFor(
+    'UTCTimestamp_t',
+    { localMktTz: 'Not/AZone', min: '01:00:00' },
+    '20260601-22:45:00',
+  )
+  expect(errors).toHaveLength(1)
+  expect(errors[0]).toMatch(/Not\/AZone/)
+})
+
+// H3: a Boolean_t parameter fed to a strategy edit as its wire string maps back to a boolean.
+it.each([
+  ['T', true],
+  ['F', false],
+])('maps Boolean_t wire value %s to %s inside a strategy edit', (wire, logical) => {
+  const parameter = makeParam({
+    type: 'Boolean_t',
+    trueWireValue: 'T',
+    falseWireValue: 'F',
+  })
+  const strategy = makeStrategy([makeControl({ parameter, initValue: wire })])
+  strategy.parameters = [parameter]
+  strategy.strategyEdits = [
+    {
+      errorMessage: 'Boolean rule failed.',
+      expression: makeEqExpression('P1', logical),
+    },
+  ]
+  const { result } = renderHook(() => useAtdlFormState(strategy))
+  expect(result.current.strategyErrors).toEqual([])
+  act(() => {
+    result.current.setValue('ctrl1', logical ? 'F' : 'T')
+  })
+  expect(result.current.strategyErrors).toEqual(['Boolean rule failed.'])
+})
+
+// H4: FIX seeding fallbacks.
+describe('FIX seeding fallbacks', () => {
+  const binaryParameter = makeParam({
+    type: 'Char_t',
+    enumValues: [
+      { enumId: 'yes', wireValue: '1' },
+      { enumId: 'no', wireValue: '0' },
+    ],
+  })
+  const radio = (overrides: Partial<AtdlControlDto> = {}) =>
+    makeControl({
+      type: 'RadioButton_t',
+      parameter: binaryParameter,
+      checkedEnumRef: 'yes',
+      uncheckedEnumRef: 'no',
+      initPolicy: 'UseFixField',
+      initFixField: 9001,
+      ...overrides,
+    })
+
+  it.each([
+    [true, true],
+    [undefined, false],
+  ])(
+    'falls back to the init value (%s) for an unknown binary enum outside an amendment',
+    (initValue, expected) => {
+      const strategy = makeStrategy([radio({ initValue: initValue ?? null })])
+      const { result } = renderHook(() =>
+        useAtdlFormState(strategy, { initialFixValues: { 9001: '9' } }),
+      )
+      expect(result.current.values['ctrl1']).toBe(expected)
+      expect(result.current.hasErrors).toBe(false)
+    },
+  )
+
+  it('reports an unknown binary enum on an amendment', () => {
+    const strategy = makeStrategy([radio()])
+    const { result } = renderHook(() =>
+      useAtdlFormState(strategy, { isAmendment: true, initialFixValues: { 9001: '9' } }),
+    )
+    expect(result.current.controlState['ctrl1'].errors).toContain(
+      'Unknown binary enumeration value.',
+    )
+  })
+
+  it('seeds an amendment control as empty when the order lacks its FIX tag', () => {
+    const strategy = makeStrategy([radio()])
+    const { result } = renderHook(() =>
+      useAtdlFormState(strategy, { isAmendment: true, initialFixValues: { 1: 'x' } }),
+    )
+    expect(result.current.values['ctrl1']).toBeNull()
+  })
+
+  const dropDown = (overrides: Partial<AtdlControlDto> = {}) =>
+    makeControl({
+      type: 'DropDownList_t',
+      parameter: makeParam({ type: 'String_t' }),
+      listItems: [{ enumId: 'large', uiRep: 'Large' }],
+      initValue: 'large',
+      initPolicy: 'UseFixField',
+      initFixField: 9001,
+      ...overrides,
+    })
+
+  it('reports an unknown list id on an amendment', () => {
+    const strategy = makeStrategy([dropDown()])
+    const { result } = renderHook(() =>
+      useAtdlFormState(strategy, { isAmendment: true, initialFixValues: { 9001: 'zzz' } }),
+    )
+    expect(result.current.controlState['ctrl1'].errors).toContain(
+      'Unknown list FIX initialization value.',
+    )
+  })
+
+  it('falls back to the init value for an unknown list id outside an amendment', () => {
+    const strategy = makeStrategy([dropDown()])
+    const { result } = renderHook(() =>
+      useAtdlFormState(strategy, { initialFixValues: { 9001: 'zzz' } }),
+    )
+    expect(result.current.values['ctrl1']).toBe('large')
+    expect(result.current.hasErrors).toBe(false)
+  })
+
+  it('reports the fallback failure when the init value cannot seed either', () => {
+    const strategy = makeStrategy([
+      makeControl({
+        type: 'Clock_t',
+        parameter: makeParam({ type: 'UTCTimestamp_t' }),
+        localMktTz: 'Not/AZone',
+        initValue: '09:00:00',
+        initPolicy: 'UseFixField',
+        initFixField: 9001,
+      }),
+    ])
+    const { result } = renderHook(() =>
+      useAtdlFormState(strategy, {
+        initialFixValues: { 9001: '20260601-09:00:00' },
+        clock: () => new Date('2026-06-01T10:00:00Z'),
+      }),
+    )
+    expect(result.current.controlState['ctrl1'].errors.join(' ')).toMatch(/Not\/AZone/)
+  })
 })
