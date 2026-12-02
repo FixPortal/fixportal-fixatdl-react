@@ -32,11 +32,13 @@ describe('actual release guard CLI entry points', () => {
     })
   })
 
-  it.each([
-    { branch: 'main', status: 0, message: 'OK release: HEAD is an ancestor' },
-    { branch: 'release', status: 0, message: 'OK release: HEAD is an ancestor' },
-    { branch: 'side', status: 1, message: 'FAIL release: HEAD is not an ancestor' },
-  ])('ancestor CLI checks $branch against a real FETCH_HEAD', ({ branch, status, message }) => {
+  // One fixture repository serves all three rows: building a real repo per row cost ~15 s each.
+  it('ancestor CLI checks main, release and side against a real FETCH_HEAD', () => {
+    const rows = [
+      { branch: 'main', status: 0, message: 'OK release: HEAD is an ancestor' },
+      { branch: 'release', status: 0, message: 'OK release: HEAD is an ancestor' },
+      { branch: 'side', status: 1, message: 'FAIL release: HEAD is not an ancestor' },
+    ]
     withGuardFixture(ancestorGuard, ({ root, write, run }) => {
       write('empty-git-config', '')
       write('empty-hooks/.owner', 'fixture')
@@ -78,17 +80,21 @@ describe('actual release guard CLI entry points', () => {
       git('commit', '-q', '-m', 'main advances')
       // Fetch only from this owned local fixture. The CLI must see a real FETCH_HEAD.
       git('fetch', '-q', root, 'main')
-      if (branch === 'side') {
-        git('checkout', '-q', '-b', 'side', 'release')
-        write('side.txt', 'not on main')
-        git('add', 'side.txt')
-        git('commit', '-q', '-m', 'diverged side')
-      } else {
+      git('branch', 'side', 'release')
+      git('checkout', '-q', 'side')
+      write('side.txt', 'not on main')
+      git('add', 'side.txt')
+      git('commit', '-q', '-m', 'diverged side')
+      for (const { branch, status, message } of rows) {
         git('checkout', '-q', branch)
+        try {
+          assertChild(run({ env }), status, message)
+        } catch (error) {
+          throw new Error(`ancestor CLI row ${branch} failed`, { cause: error })
+        }
       }
-      assertChild(run({ env }), status, message)
     })
-  })
+  }, 60_000)
 })
 
 function parseWorkflow(text) {
