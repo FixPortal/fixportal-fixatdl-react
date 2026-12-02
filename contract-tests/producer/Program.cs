@@ -26,8 +26,17 @@ File.WriteAllText(args[2], JsonSerializer.Serialize(cases, AtdlContractJson.Opti
 using var emissionInputs = JsonDocument.Parse(File.ReadAllText(args[3]));
 var emissions = emissionInputs.RootElement.EnumerateArray().Select(input =>
 {
-    using var stream = File.OpenRead(Path.Combine(
-        args[0], "tests/FixPortal.FixAtdl.Tests/Fixtures/Conformance/expressions.xml"));
+    // A case names its fixture: the pinned producer's expressions.xml by default, or this repository's
+    // emission-types.xml (beside the cases file) for the temporal, percentage and multi-value types.
+    var fixture = input.TryGetProperty("fixture", out var named) ? named.GetString() : "expressions";
+    var fixturePath = fixture switch
+    {
+        "expressions" => Path.Combine(
+            args[0], "tests/FixPortal.FixAtdl.Tests/Fixtures/Conformance/expressions.xml"),
+        "types" => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3]))!, "emission-types.xml"),
+        _ => throw new ArgumentException($"Unknown emission fixture '{fixture}'."),
+    };
+    using var stream = File.OpenRead(fixturePath);
     var strategies = new StrategiesReader().Load(stream);
     var strategy = strategies.Strategies[0];
     var wireValues = input.GetProperty("wireValues").Deserialize<Dictionary<string, string>>()!;
@@ -38,6 +47,7 @@ var emissions = emissionInputs.RootElement.EnumerateArray().Select(input =>
     return new
     {
         id = input.GetProperty("id").GetString(),
+        fixture,
         wireValues,
         contract = new AtdlDtoMapper().Map(strategies),
         // Preserve the production emitter's order and values. Only tuple field names are adapted.

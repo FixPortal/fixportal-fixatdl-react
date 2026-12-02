@@ -47,5 +47,47 @@
       "Text": "hello",
       "Amount": "5"
     }
+  },
+  {
+    "id": "percentage-fraction",
+    "fixture": "types",
+    "wireValues": {
+      "Fraction": "0.25"
+    }
+  },
+  {
+    "id": "percentage-whole",
+    "fixture": "types",
+    "wireValues": {
+      "Whole": "25"
+    }
+  },
+  {
+    "id": "temporal",
+    "fixture": "types",
+    "wireValues": {
+      "Moment": "20260601-10:30:00",
+      "Day": "20260601",
+      "Clock": "10:30:00",
+      "Tenor": "M3"
+    }
+  },
+  {
+    "id": "multi-value",
+    "fixture": "types",
+    "wireValues": {
+      "Basket": "AL GA"
+    }
+  },
+  {
+    "id": "types-declaration-order",
+    "fixture": "types",
+    "wireValues": {
+      "Basket": "AL BE",
+      "Tenor": "Y1",
+      "Whole": "50",
+      "Fraction": "0.75",
+      "Day": "20260602"
+    }
   }
 ]

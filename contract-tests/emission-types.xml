@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Strategies xmlns="http://www.fixprotocol.org/FIXatdl-1-1/Core"
+            xmlns:lay="http://www.fixprotocol.org/FIXatdl-1-1/Layout"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            strategyIdentifierTag="5001">
+  <Strategy name="EmissionTypes" version="1" wireValue="TYPES" uiRep="Emission types" providerID="FIXPORTAL">
+    <Parameter name="Fraction" xsi:type="Percentage_t" fixTag="9101"/>
+    <Parameter name="Whole" xsi:type="Percentage_t" fixTag="9102" multiplyBy100="true"/>
+    <Parameter name="Moment" xsi:type="UTCTimestamp_t" fixTag="9103"/>
+    <Parameter name="Day" xsi:type="LocalMktDate_t" fixTag="9104"/>
+    <Parameter name="Clock" xsi:type="UTCTimeOnly_t" fixTag="9105"/>
+    <Parameter name="Tenor" xsi:type="Tenor_t" fixTag="9106"/>
+    <Parameter name="Basket" xsi:type="MultipleStringValue_t" fixTag="9107">
+      <EnumPair enumID="e_Alpha" wireValue="AL"/>
+      <EnumPair enumID="e_Beta" wireValue="BE"/>
+      <EnumPair enumID="e_Gamma" wireValue="GA"/>
+    </Parameter>
+    <lay:StrategyLayout>
+      <lay:StrategyPanel>
+        <lay:Control ID="FractionControl" xsi:type="lay:SingleSpinner_t" parameterRef="Fraction"/>
+      </lay:StrategyPanel>
+    </lay:StrategyLayout>
+  </Strategy>
+</Strategies>
