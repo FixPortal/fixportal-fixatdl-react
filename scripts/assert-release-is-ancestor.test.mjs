@@ -43,7 +43,7 @@ describe('release commit must be an ancestor of main', () => {
     writeFileSync(join(dir, 'b.txt'), '1')
     git('add', '.')
     git('commit', '-q', '-m', 'side commit, diverged from main')
-  })
+  }, 60_000) // several real git commands: the 10 s default hook ceiling is too tight on a slow box
 
   afterAll(() => {
     removeOwnedTemp(dir, 'fixatdl-ancestor-')
