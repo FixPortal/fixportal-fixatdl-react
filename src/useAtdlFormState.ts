@@ -365,7 +365,8 @@ function seedValues(strategy: AtdlStrategyDto, options: AtdlFormOptions) {
           }
         } else {
           seeded[control.id] = value
-          errors[control.id] = error instanceof Error ? error.message : String(error)
+          // Keep a more specific seeding error already recorded for this control.
+          errors[control.id] ??= error instanceof Error ? error.message : String(error)
         }
       }
     }
