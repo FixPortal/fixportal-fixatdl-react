@@ -43,6 +43,17 @@ There were 727 valid mutants and 1,068 generated mutants. Stryker's score was
 mutants. All three timeout reasons were hit-limit detections in mutated temporal
 trimming loops. Compile errors remain outside the valid-mutant denominator.
 
+### useAtdlFormState.ts: measured, not in scope
+
+On 2 December 2026, with the same Stryker setup but `--mutate src/useAtdlFormState.ts` and
+`--reporters clear-text` (concurrency two, a developer workstation), the file scored 82.68%
+(547 killed, 2 timeout, 107 survived, 8 no coverage, 238 compile errors, 902 generated mutants)
+after the validation and seeding tests added in batch 389. That run took 32m07s alone, so adding
+the file to `stryker.config.json` would break the 30-minute `mutation.yml` ceiling that
+`scripts/assert-mutation-report.test.mjs` and `scripts/assert-stryker-compat.test.mjs` pin.
+Putting it in scope needs a separate job or a raised ceiling, which is an owner decision. This is
+a one-off measurement, not a gated baseline.
+
 The initial break floor is 55, with low 55 and high 80. This leaves 2.63 percentage
 points below the observed score. It prevents a measured regression without claiming
 that the current tests are adequate. The 302 survivors and six uncovered mutants

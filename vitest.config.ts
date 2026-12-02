@@ -26,14 +26,14 @@ export default defineConfig({
       // Vitest skips the coverage reporters when a test fails. CI uploads the summary
       // with `if: always()` to keep measurements from failed runs, so write it anyway.
       reportOnFailure: true,
-      // Calibrated below the measured 94.53/89.55/99.48/95.8 baseline
-      // (statements/branches/functions/lines), with at least two points of headroom.
+      // Calibrated below the measured All-files 97.31/93.63/100/98.59 baseline
+      // (statements/branches/functions/lines, 2026-12-02), with at least two points of headroom.
       // Keep ALL source in the denominator when reviewing future changes.
       thresholds: {
-        statements: 92,
-        branches: 87,
-        functions: 97,
-        lines: 93,
+        statements: 95,
+        branches: 91,
+        functions: 98,
+        lines: 96,
       },
     },
   },
