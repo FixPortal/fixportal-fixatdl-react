@@ -23,9 +23,9 @@ function fixture() {
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'owned-stryker-guard-'))
   owned.push(root)
   for (const [name, version] of Object.entries({
-    '@stryker-mutator/core': '10.1.1',
-    '@stryker-mutator/vitest-runner': '10.1.1',
-    '@stryker-mutator/typescript-checker': '10.1.1',
+    '@stryker-mutator/core': '10.2.0',
+    '@stryker-mutator/vitest-runner': '10.2.0',
+    '@stryker-mutator/typescript-checker': '10.2.0',
     vitest: '5.1.2',
     typescript: '6.0.3',
   })) {
@@ -71,7 +71,7 @@ describe('guarded runner compatibility', () => {
       const { root } = fixture()
       const outside = path.join(root, 'outside.json')
       const manifest = path.join(root, 'node_modules/@stryker-mutator/core/package.json')
-      fs.writeFileSync(outside, '{"version":"10.1.1"}')
+      fs.writeFileSync(outside, '{"version":"10.2.0"}')
       fs.unlinkSync(manifest)
       fs.symlinkSync(outside, manifest)
       expect(() => ensureCompatibility(root)).toThrow('Path escapes project')

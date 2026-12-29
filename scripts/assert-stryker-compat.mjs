@@ -4,9 +4,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const versions = {
-  '@stryker-mutator/core': '10.1.1',
-  '@stryker-mutator/vitest-runner': '10.1.1',
-  '@stryker-mutator/typescript-checker': '10.1.1',
+  '@stryker-mutator/core': '10.2.0',
+  '@stryker-mutator/vitest-runner': '10.2.0',
+  '@stryker-mutator/typescript-checker': '10.2.0',
   vitest: '5.1.2',
   typescript: '6.0.3',
 }
